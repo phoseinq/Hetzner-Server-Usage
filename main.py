@@ -68,11 +68,18 @@ async def on_error(update, context):
         pass
 
 
+async def start_scheduler(app):
+    # AsyncIOScheduler needs a running loop; Python 3.14 no longer creates one
+    scheduler = AsyncIOScheduler()
+    scheduler.add_job(traffic_monitor, "interval", hours=1, args=[app.bot])
+    scheduler.start()
+
+
 def main():
     setup_logging()
     check_hetzner_token()
     warnings.filterwarnings("ignore", category=PTBUserWarning)
-    app = Application.builder().token(Config.TELEGRAM_TOKEN).build()
+    app = Application.builder().token(Config.TELEGRAM_TOKEN).post_init(start_scheduler).build()
 
     console_conv = ConversationHandler(
         entry_points=[
@@ -138,10 +145,6 @@ def main():
     app.add_handler(price_conv)
     app.add_handler(CallbackQueryHandler(button_handler))
     app.add_error_handler(on_error)
-
-    scheduler = AsyncIOScheduler()
-    scheduler.add_job(traffic_monitor, "interval", hours=1, args=[app.bot])
-    scheduler.start()
 
     logging.info("🚀 Bot started successfully")
     app.run_polling(allowed_updates=["message", "callback_query"])
