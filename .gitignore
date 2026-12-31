@@ -9,5 +9,7 @@ price_overrides.json
 
 # python
 venv/
+venv.new/
+.python/
 __pycache__/
 *.pyc

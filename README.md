@@ -48,7 +48,7 @@ A Telegram bot that lets you monitor and manage all your Hetzner Cloud servers f
 ### 📋 Requirements
 
 - Ubuntu 22.04 or higher
-- Python 3.10+
+- Python: nothing to install, the bot brings its own
 - A Telegram Bot Token (from [@BotFather](https://t.me/BotFather))
 - A Hetzner Cloud API Token
 
@@ -65,8 +65,8 @@ cd /opt/Hetzner-Server-Usage
 bash install.sh
 ```
 
-`install.sh` installs system packages, creates the virtualenv, installs the
-requirements, registers the bot as a **systemd service** (so it survives
+`install.sh` installs the system tools, downloads the bot's **own Python** with
+locked package versions (the server's Python is never used or changed), registers the bot as a **systemd service** (so it survives
 SSH disconnects and reboots) and installs the `hetzner` management command.
 It is **idempotent** — safe to re-run anytime; an existing `.env` is never
 touched.
@@ -101,8 +101,7 @@ hetzner logs      # follow the logs (Ctrl+C to exit)
 
 ```bash
 cd /opt/Hetzner-Server-Usage
-source venv/bin/activate
-python3 main.py
+./venv/bin/python main.py
 ```
 
 The bot **must** be started from the repo directory: its data files
@@ -257,7 +256,7 @@ MIT — see [LICENSE](LICENSE) for details.
 ### 📋 پیش‌نیازها
 
 - Ubuntu 22.04 یا بالاتر
-- Python 3.10+
+- پایتون لازم نیست نصب کنی، ربات پایتون خودش رو میاره
 - توکن ربات تلگرام (از [@BotFather](https://t.me/BotFather))
 - توکن API هتزنر
 
@@ -274,8 +273,8 @@ cd /opt/Hetzner-Server-Usage
 bash install.sh
 ```
 
-اسکریپت `install.sh` پکیج‌های سیستمی رو نصب می‌کنه، virtualenv می‌سازه،
-نیازمندی‌ها رو نصب می‌کنه، ربات رو به‌صورت **سرویس systemd** ثبت می‌کنه
+اسکریپت `install.sh` ابزارهای سیستمی رو نصب می‌کنه، **پایتون مخصوص خود ربات** رو با
+نسخه‌های قفل‌شده میاره (به پایتون سرور دست نمی‌زنه)، ربات رو به‌صورت **سرویس systemd** ثبت می‌کنه
 (یعنی با قطع شدن SSH یا ریبوت سرور، ربات نمی‌میره) و دستور مدیریتی
 `hetzner` رو هم نصب می‌کنه. اجرای دوباره‌ش **کاملاً امنه** — فایل `.env`
 موجود هیچ‌وقت دست نمی‌خوره.
@@ -310,8 +309,7 @@ hetzner logs      # دیدن لاگ زنده (خروج با Ctrl+C)
 
 ```bash
 cd /opt/Hetzner-Server-Usage
-source venv/bin/activate
-python3 main.py
+./venv/bin/python main.py
 ```
 
 ربات **حتماً** باید از پوشه ریپو اجرا بشه: فایل‌های داده‌اش

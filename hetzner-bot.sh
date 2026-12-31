@@ -66,6 +66,8 @@ do_update() {
         return
     fi
     cd "$DIR" || return
+    local old
+    old=$(git rev-parse HEAD)
     echo "⬇️  Pulling latest version..."
     git fetch --tags --force --prune origin
     # A plain pull cannot fast-forward once history has been rewritten upstream,
@@ -75,7 +77,11 @@ do_update() {
         echo -e "${YELLOW}Upstream history moved — resetting this copy to origin/main.${PLAIN}"
         git reset --hard origin/main
     fi
-    ./venv/bin/pip install --quiet -r requirements.txt
+    if ! bash setup-env.sh; then
+        git reset --quiet --hard "$old"
+        echo -e "${RED}❌ Could not set up Python — kept the previous version, the bot was not touched.${PLAIN}"
+        return 1
+    fi
     # keep the service unit in sync with the repo template,
     # preserving the timezone the user picked with `hetzner tz`
     cur_tz=$(grep -E '^Environment=TZ=' "/etc/systemd/system/$SERVICE.service" 2>/dev/null | cut -d= -f3)

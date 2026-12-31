@@ -1,0 +1,74 @@
+name: Install test
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly: catches a new distro image or a dead download
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fresh install
+        run: |
+          sudo cp -r . /opt/Hetzner-Server-Usage
+          sudo bash /opt/Hetzner-Server-Usage/install.sh
+      - name: Bot starts and answers
+        run: sudo /opt/Hetzner-Server-Usage/venv/bin/python /opt/Hetzner-Server-Usage/tests/smoke.py
+      - name: "`hetzner update` moves forward, and goes back when setup fails"
+        run: |
+          sudo bash -euo pipefail <<'EOF'
+          export GIT_AUTHOR_NAME=ci GIT_AUTHOR_EMAIL=ci@ci GIT_COMMITTER_NAME=ci GIT_COMMITTER_EMAIL=ci@ci
+          cd /opt/Hetzner-Server-Usage
+          rm -rf .git && git init -q -b main && git add -A && git commit -qm base
+          git clone -q . /tmp/dev && git clone -q --bare . /tmp/origin.git
+          git remote add origin /tmp/origin.git
+
+          # an install from before setup-env.sh: distro venv, no stamp
+          rm -rf venv .python && python3 -m venv --without-pip venv
+          git -C /tmp/dev commit -q --allow-empty -m next && git -C /tmp/dev push -q /tmp/origin.git main
+          hetzner update
+          [ "$(git log -1 --format=%s)" = next ]
+          venv/bin/python tests/smoke.py
+
+          before=$(stat -c %i venv)
+          sed -i 's/^PYTHON_VERSION=.*/PYTHON_VERSION="3.13.999"/' /tmp/dev/setup-env.sh
+          git -C /tmp/dev commit -qam broken && git -C /tmp/dev push -q /tmp/origin.git main
+          hetzner update | tee /tmp/out
+          grep -q "kept the previous version" /tmp/out
+          [ "$(git log -1 --format=%s)" = next ] && [ "$before" = "$(stat -c %i venv)" ]
+          EOF
+      - name: Re-running changes nothing, a broken download keeps the old venv
+        run: |
+          cd /opt/Hetzner-Server-Usage
+          before=$(sudo stat -c %i venv)
+          sudo bash setup-env.sh
+          [ "$before" = "$(sudo stat -c %i venv)" ]
+          sudo sed -i 's/^UV_SHA256_\(.*\)="./UV_SHA256_\1="x/' setup-env.sh
+          if sudo bash setup-env.sh; then exit 1; fi
+          [ "$before" = "$(sudo stat -c %i venv)" ]
+          sudo venv/bin/python tests/smoke.py
+
+  distro:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["debian:12", "debian:13", "ubuntu:26.04"]
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - run: apt-get update -qq && apt-get install -y -qq curl ca-certificates
+      - run: bash setup-env.sh
+      - run: venv/bin/python tests/smoke.py
